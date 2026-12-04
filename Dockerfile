@@ -1,5 +1,6 @@
 # ---- Stage 1: install dependencies and get the model ----
-FROM python:3.12.15-slim-trixie AS builder
+# Base pinned by digest (multi-arch index of python:3.12.15-slim-trixie): a tag can be moved, a digest cannot.
+FROM python:3.12.15-slim-trixie@sha256:a0f57064cbdcd6285fa45f51237ab0b35ea8ebaed06a1f5973e89e19dfb86704 AS builder
 WORKDIR /build
 COPY requirements.txt .
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
@@ -18,10 +19,13 @@ RUN if [ -f artifacts/model.joblib ]; then \
     fi
 
 # ---- Stage 2: a small runtime image, no build tools, not root ----
-FROM python:3.12.15-slim-trixie
+FROM python:3.12.15-slim-trixie@sha256:a0f57064cbdcd6285fa45f51237ab0b35ea8ebaed06a1f5973e89e19dfb86704
 LABEL org.opencontainers.image.title="ai381-churn-starter" \
       org.opencontainers.image.description="AI381 Machine Learning Operations churn API starter"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MODEL_DIR=/app/models
+# OS security fixes newer than the base image; then drop pip (unused at runtime, and Trivy flags its vendored libs)
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y pip
 RUN useradd --create-home --uid 10001 app
 WORKDIR /app
 COPY --from=builder /install /usr/local

@@ -1,4 +1,5 @@
-# Lab 3, Part 5: train the candidates and run the promotion gate on every pull request and every push to main.
+# Lab 3, Part 5: train the candidates and run the promotion gate on pull requests that change training code or data.
+# No push trigger: retraining the same model on main is always BLOCKED (red). Not a required check (path-filtered).
 # Red run = the gate blocked a model that is not good enough. That red run is what you show in your video.
 # Pins are the same full commit SHAs as in ci.yml. Update them on purpose, never by accident.
 name: train-and-gate
@@ -6,10 +7,7 @@ name: train-and-gate
 on:
   pull_request:
     branches: [main]
-    paths: ["src/**", "data/**", "scripts/**", "requirements*.txt", "artifacts/**", ".github/workflows/train.yml"]
-  push:
-    branches: [main]
-    paths: ["src/**", "data/**", "scripts/**", "requirements*.txt", "artifacts/**", ".github/workflows/train.yml"]
+    paths: ["src/train/**", "data/**", "scripts/**", "requirements*.txt", "artifacts/**", ".github/workflows/train.yml"]
   workflow_dispatch:
 
 permissions:

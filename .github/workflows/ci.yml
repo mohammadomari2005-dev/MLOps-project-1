@@ -1,4 +1,4 @@
-# Lab 2: test every pull request; on main, build, smoke-test, scan and publish the image.
+# Lab 2: on every pull request, test, then build, smoke-test and scan the image; only on main, publish it to GHCR.
 # Every third-party action is pinned to a full commit SHA (tags can be moved: see the Trivy
 # compromise of March 2026). Update pins on purpose, never by accident.
 name: ci
@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "artifacts/**"
       - "tests/**"
       - "data/**"
       - "requirements*.txt"
@@ -42,7 +43,6 @@ jobs:
   build:
     name: build, scan and publish
     needs: test
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -60,14 +60,15 @@ jobs:
           curl -fs localhost:8000/health | tee health.json
           curl -fs -X POST localhost:8000/predict -H "Content-Type: application/json" -d @sample_request.json
           grep -q "${GITHUB_SHA::7}" health.json   # the running model says which commit built it
-      - name: Scan with Trivy (fail on fixable critical issues)
+      - name: Scan with Trivy (fail on fixable high or critical issues)
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
         with:
           image-ref: ${{ env.IMAGE }}
-          severity: CRITICAL
+          severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
       - name: Publish to GHCR
+        if: github.event_name != 'pull_request'   # PRs are built and scanned, never pushed
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker push "$IMAGE"

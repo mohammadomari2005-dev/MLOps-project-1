@@ -1,0 +1,21 @@
+# GitOps: Argo CD keeps the cluster equal to k8s/ on main.
+# Apply once by hand: kubectl apply -n argocd -f argocd/application.yaml
+# After that, every change merged to k8s/ on main is deployed automatically.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: churn-api
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/mohammadomari2005-dev/MLOps-project-1.git
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      prune: true      # a resource removed from Git is removed from the cluster
+      selfHeal: true   # a manual change in the cluster is reverted to what Git says

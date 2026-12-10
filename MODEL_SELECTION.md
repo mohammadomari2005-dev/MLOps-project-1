@@ -1,8 +1,8 @@
 # Model selection
 
 ## The question
-Which customers are likely to leave? A missed churner is lost without any retention offer, and a false alarm
-wastes an offer on a customer who would have stayed.
+The goal is to flag customers who are about to churn. Missing a real churner means losing them with no
+chance to respond, while a false alarm only costs a retention offer sent to someone who would have stayed anyway.
 
 ## Candidates
 | Candidate | Why I tried it | AUC | F1 | F1 per slice (lowest) | p95 latency (ms) | Size (KB) | MLflow run ID |
@@ -12,13 +12,17 @@ wastes an offer on a customer who would have stayed.
 | gradient_boosting | boosted trees: usually strong on tabular data | 0.748 | 0.417 | 0.222 (two-year) | 7.1 | 142 | 727a5a6b |
 
 ## The champion
-Logistic regression. It has the best F1 and AUC of the three, it is inside the latency budget, and it is by far
-the smallest. I give up the ability of tree models to learn interactions, which did not help on this data.
+I chose logistic regression. It scored the highest F1 (0.495) and AUC (0.798) of the three candidates, answers
+in about 10 ms at p95, and takes up only a few KB. Random forest was too slow for the budget (about 40 ms), and
+gradient boosting scored lower on F1 and AUC. The trade-off is that logistic regression cannot capture feature
+interactions, but the tree models did not show any benefit from that on this dataset.
 
 ## My promotion rules
-- Latency budget (p95): 25 ms, because it leaves room for network and API overhead in an interactive request.
-- Minimum gain to replace the champion (F1 points): 0.005, because smaller differences are treated as noise.
+- Latency budget (p95): 25 ms. A prediction is served inside a live request, so the model needs headroom for
+  network and API overhead. Anything slower is rejected no matter how accurate it is.
+- Minimum gain (F1): 0.005. A new model has to beat the current champion by at least this much, so that small
+  random differences between runs never trigger a replacement.
 
 ## What I would check next
-The weakest contract slice in the table: the overall F1 can hide a group where the model performs much worse.
-Also whether the ranking changes when new data arrives.
+First, the weakest contract-type slice in the table, because a good overall F1 can hide a group where the
+model does much worse. Second, whether the ranking of the models stays the same once new data comes in.

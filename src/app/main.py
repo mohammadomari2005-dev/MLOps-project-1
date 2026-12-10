@@ -17,7 +17,7 @@ import joblib
 import pandas as pd
 from fastapi import FastAPI, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from src import schema
 
@@ -42,6 +42,8 @@ PREDICTIONS = Histogram(
 
 
 class Customer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     tenure_months: int = Field(ge=0, le=120)
     monthly_charges: float = Field(gt=0, le=1000)
     contract: Literal["month-to-month", "one-year", "two-year"]

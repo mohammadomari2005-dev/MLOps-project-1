@@ -1,41 +1,77 @@
-# AI381 Lab 3 starter · a working Lab 2 service
+# Churn prediction service (AI381 MLOps, Project Part 1)
 
-Dr. Tariq Al-Omari · AI381 Machine Learning Operations · JUST · Fall 2026/27
+A FastAPI service that returns the probability that a customer will leave (churn), with MLflow tracking,
+a promotion gate, CI to GHCR and GitOps deployment to minikube.
 
-Use this only if your own Lab 2 repository is not working. It is a complete Lab 2 solution for the churn
-model: a FastAPI service with `/health` and `/predict`, tests, a multi-stage non-root Dockerfile and a
-GitHub Actions workflow that tests, builds, scans and publishes the image to GHCR by commit SHA.
-The full Lab 3 instructions, checkpoints and rubric are on e-learning. If you use this starter, say so in your video.
+Built on the AI381 Lab 3 starter by Dr. Tariq Al-Omari.
 
-## Run it
-```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-python -m src.train.train        # trains the model into models/
-pytest -q                        # all tests should pass
-uvicorn src.app.main:app --port 8000
-curl -s localhost:8000/health
-docker build -t churn-api:local . && docker run --rm -p 8000:8000 churn-api:local
+## API
+
+| Endpoint | What it does |
+|---|---|
+| `GET /health` | Which model is running: commit, data hash, metrics |
+| `POST /predict` | Churn probability for one customer |
+| `GET /metrics` | Prometheus metrics |
+
+Example request (`sample_request.json`):
+
+```json
+{"tenure_months": 5, "monthly_charges": 89.9, "contract": "month-to-month", "internet_service": "fiber", "support_calls": 3}
 ```
 
-## What Lab 3 adds (your work)
-- MLflow in Docker Compose; log params, metrics, a data hash, the signature and the model
-- Three candidate models compared per slice, latency and size; `MODEL_SELECTION.md`
-- The `@champion` alias and a training workflow with a promotion gate
-- Deploying the champion image: to Azure Container Apps with OIDC (optional), or on your own laptop with Docker Compose, with a smoke test either way
-- Lineage: image tag → commit SHA → MLflow run ID
+Allowed values: `tenure_months` 0-120, `monthly_charges` above 0 up to 1000, `contract` `month-to-month` /
+`one-year` / `two-year`, `internet_service` `dsl` / `fiber` / `none`, `support_calls` 0-50.
+Missing, extra or invalid fields get HTTP 422.
 
-## Files that help you (read their comments first)
-| File | What it is |
-|---|---|
-| `docker-compose.mlflow.yml` | The MLflow server. `docker compose -f docker-compose.mlflow.yml up -d --wait`, then open http://localhost:5000 |
-| `src/train/train_mlflow.py` | Trains the candidates and logs every run. Your work is marked `TODO` |
-| `scripts/promote.py` | The promotion gate. Exit code 1 means a model was blocked. Your thresholds are marked `TODO` |
-| `.github/workflows/train.yml` | Runs the training and the gate on every pull request |
-| `docker-compose.deploy.yml` and `scripts/smoke_test.sh` | The local deployment and the smoke test (works for Azure too) |
-| `.github/workflows/deploy-azure.yml.example` | The Azure option, switched off until you rename it |
-| `MODEL_SELECTION.md` | The template for your decision |
+## Run locally (Windows PowerShell, Python 3.12)
 
-Requirements note: `requirements-dev.txt` adds `mlflow`. Run `pip install -r requirements-dev.txt` again after you update the starter.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+python -m src.train.train
+uvicorn src.app.main:app --port 8000
+```
 
-The data files (`data/churn_v1.csv`, `data/churn_v2.csv`) are the same as in the Lab 1 starter kit.
+In a second terminal:
+
+```powershell
+curl.exe localhost:8000/health
+curl.exe -X POST localhost:8000/predict -H "Content-Type: application/json" --data-binary "@sample_request.json"
+```
+
+## Docker
+
+```powershell
+docker build -t churn-api:local .
+docker run --rm -p 8000:8000 churn-api:local
+```
+
+Multi-stage build, base image pinned by digest, non-root user (UID 10001), `HEALTHCHECK` on `/health`.
+
+## Tests
+
+```powershell
+ruff check .
+pytest -q
+```
+
+## CI
+
+| Workflow | When | What |
+|---|---|---|
+| `ci.yml` | every PR and `main` | lint, train, tests, image build, smoke test, Trivy scan; push to GHCR only outside PRs |
+| `train.yml` | PRs that change training code, data or artifacts | train the candidates in MLflow and run the promotion gate |
+
+## Deploy
+
+Argo CD keeps minikube equal to `k8s/` on `main`. A new version is a PR that changes the image tag in
+`k8s/deployment.yaml`. A rollback is a `git revert`.
+
+## Documentation
+
+- [Model selection](MODEL_SELECTION.md)
+- [Architecture](docs/architecture.md)
+- [Deployment demo script](docs/demo-script.md)
+- [Runbook](docs/runbook.md)
+- [Cost](COST.md)

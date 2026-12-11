@@ -29,7 +29,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: churn-api
-          image: ghcr.io/mohammadomari2005-dev/mlops-project-1:adb2c8b
+          image: ghcr.io/mohammadomari2005-dev/mlops-project-1:c9b2b62
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

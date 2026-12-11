@@ -55,6 +55,7 @@ CANDIDATES = {
     "random_forest": RandomForestClassifier(n_estimators=200, max_depth=8, random_state=42),
     "gradient_boosting": GradientBoostingClassifier(random_state=42),
 }
+CANDIDATES = {"logreg_overregularised": LogisticRegression(C=0.01, max_iter=1000)}  # deliberately worse
 
 
 def p95_latency_ms(model, X: pd.DataFrame, n: int = 200) -> float:
